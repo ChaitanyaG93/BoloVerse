@@ -1,20 +1,86 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 
+/* Theme presets. Components use the midnight palette by default; these selectors
+   let users switch the visual system without changing document content. */
+:root[data-theme="classic"] {
+  --theme-bg: #F4F1EA;
+  --theme-surface: #FFFFFF;
+  --theme-card: #FFFFFF;
+  --theme-text: #20252E;
+  --theme-muted: #64748B;
+  --theme-accent: #1D4ED8;
+  --theme-accent-soft: #DBEAFE;
+}
+
+:root[data-theme="sepia"] {
+  --theme-bg: #F6EFE5;
+  --theme-surface: #E8DCCB;
+  --theme-card: #FFF9F0;
+  --theme-text: #2A2118;
+  --theme-muted: #75685A;
+  --theme-accent: #8B5E34;
+  --theme-accent-soft: #EAD8C0;
+}
+
+:root[data-theme="midnight"],
+:root:not([data-theme]) {
+  --theme-bg: #0B1020;
+  --theme-surface: #121A2D;
+  --theme-card: #18233A;
+  --theme-text: #F8FAFC;
+  --theme-muted: #94A3B8;
+  --theme-accent: #14B8A6;
+  --theme-accent-soft: #0F2F2C;
+}
+
+/* Existing utility classes are remapped here so the theme switch applies to the
+   current UI immediately while the larger dashboard is being built. */
+[data-theme="classic"] [class*="bg-[#0B1020]"],
+[data-theme="sepia"] [class*="bg-[#0B1020]"],
+[data-theme="classic"] [class*="bg-[#121A2D]"],
+[data-theme="sepia"] [class*="bg-[#121A2D]"],
+[data-theme="classic"] [class*="bg-[#18233A]"],
+[data-theme="sepia"] [class*="bg-[#18233A]"] {
+  background-color: var(--theme-surface) !important;
+}
+
+[data-theme="classic"] [class*="text-[#F8FAFC]"],
+[data-theme="sepia"] [class*="text-[#F8FAFC]"],
+[data-theme="classic"] [class*="text-white"],
+[data-theme="sepia"] [class*="text-white"] {
+  color: var(--theme-text) !important;
+}
+
+[data-theme="classic"] [class*="text-[#94A3B8]"],
+[data-theme="sepia"] [class*="text-[#94A3B8]"] {
+  color: var(--theme-muted) !important;
+}
+
+[data-theme="classic"] [class*="bg-[#14B8A6]"],
+[data-theme="sepia"] [class*="bg-[#14B8A6]"] {
+  background-color: var(--theme-accent) !important;
+}
+
+[data-theme="classic"] [class*="text-[#14B8A6]"],
+[data-theme="sepia"] [class*="text-[#14B8A6]"] {
+  color: var(--theme-accent) !important;
+}
+
 @layer base {
   :root {
-    --p-bg: #efe9e0;
-    --p-surface: #e2d9cb;
-    --p-ink: #22261f;
-    --p-muted: #5a5c53;
-    --p-accent: #2e5b44;
+    --p-bg: #0B1020;
+    --p-surface: #121A2D;
+    --p-ink: #F8FAFC;
+    --p-muted: #94A3B8;
+    --p-accent: #14B8A6;
     --p-accent-ink: #ffffff;
-    --p-action: #2e5b44;
+    --p-action: #14B8A6;
     --p-action-ink: #ffffff;
-    --p-inv-bg: #22261f;
-    --p-inv-surface: #2e322a;
-    --p-inv-ink: #efe9e0;
-    --p-inv-muted: #a19e96;
+    --p-inv-bg: #121A2D;
+    --p-inv-surface: #18233A;
+    --p-inv-ink: #F8FAFC;
+    --p-inv-muted: #94A3B8;
     --font-display: "Epilogue", system-ui, sans-serif;
     --font-text: "Epilogue", system-ui, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -44,10 +110,10 @@
 /* Taste-skill hero lit frame & painterly botanical mesh */
 .hero-lit-frame {
   background:
-    radial-gradient(110% 75% at 78% 112%, rgba(46, 91, 68, 0.34) 0%, transparent 56%),
-    radial-gradient(85% 65% at 16% 104%, rgba(124, 140, 108, 0.38) 0%, transparent 58%),
-    radial-gradient(65% 50% at 50% 10%, rgba(255, 255, 255, 0.55) 0%, transparent 65%),
-    linear-gradient(180deg, #e7dfd2 0%, #d8cfbf 100%);
+    radial-gradient(110% 75% at 78% 112%, rgba(20, 184, 166, 0.24) 0%, transparent 56%),
+    radial-gradient(85% 65% at 16% 104%, rgba(139, 92, 246, 0.22) 0%, transparent 58%),
+    radial-gradient(65% 50% at 50% 10%, rgba(56, 189, 248, 0.16) 0%, transparent 65%),
+    linear-gradient(180deg, #18233A 0%, #0B1020 100%);
 }
 
 .hero-frame-fade {

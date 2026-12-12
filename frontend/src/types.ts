@@ -55,6 +55,10 @@ export interface PdfAnalysisResponse {
     wer_benchmark: WerBenchmarkItem[]
   }
   pages: PageResult[]
+  document_mode?: {
+    key: string
+    label: string
+  }
 }
 
 export interface VoiceOption {
@@ -118,4 +122,7 @@ export interface AudiobookJobStatus {
   live_analytics?: LiveAnalytics | null
   audio_available?: boolean
   pdf_available?: boolean
+  visibility?: 'private' | 'public' | 'unlisted'
+  owner_id?: string | null
+  share_token?: string | null
 }

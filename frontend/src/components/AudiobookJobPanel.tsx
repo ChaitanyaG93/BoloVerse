@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookAudio, Download, Loader2, Play, RotateCcw } from 'lucide-react'
+import { BookAudio, Check, Copy, Download, Loader2, Play, RotateCcw } from 'lucide-react'
 import type { AudiobookChapter, AudiobookJobStatus } from '../types'
-import { apiUrl, formatNetworkError } from '../lib/api'
+import { apiUrl, authHeaders, formatNetworkError } from '../lib/api'
 
 interface AudiobookJobPanelProps {
   pdfFile: File | null
@@ -34,6 +34,8 @@ export function AudiobookJobPanel({
   const [job, setJob] = useState<AudiobookJobStatus | null>(null)
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [visibility, setVisibility] = useState<'private' | 'public' | 'unlisted'>('private')
+  const [copied, setCopied] = useState(false)
   const lastAutoStartedFileRef = useRef<File | null>(null)
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export function AudiobookJobPanel({
     }
     const timer = window.setInterval(async () => {
       try {
-        const res = await fetch(apiUrl(`/api/jobs/${job.job_id}`))
+        const res = await fetch(apiUrl(`/api/jobs/${job.job_id}`), { headers: authHeaders() })
         if (!res.ok) {
           throw new Error('Failed to fetch audiobook job status')
         }
@@ -84,8 +86,10 @@ export function AudiobookJobPanel({
       formData.append('file', pdfFile)
       formData.append('voice', voice)
       formData.append('rate', rate)
+      formData.append('visibility', visibility)
       const res = await fetch(apiUrl('/api/jobs/audiobook'), {
         method: 'POST',
+        headers: authHeaders(),
         body: formData,
       })
       if (!res.ok) {
@@ -114,24 +118,48 @@ export function AudiobookJobPanel({
   }
 
   const isRunning = job?.status === 'queued' || job?.status === 'running'
+  const shareUrl = job?.share_token
+    ? `${window.location.origin}/?job=${encodeURIComponent(job.job_id)}&share_token=${encodeURIComponent(job.share_token)}`
+    : null
+
+  const copyShareUrl = async () => {
+    if (!shareUrl) return
+    await navigator.clipboard.writeText(shareUrl)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1800)
+  }
 
   return (
-    <div className="px-6 py-4 border-t border-[#22261f]/10 bg-[#efe9e0]/50 space-y-4">
+    <div className="px-6 py-4 border-t border-[#F8FAFC]/10 bg-[#0B1020]/50 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[14px] font-medium text-[#22261f]">
+          <p className="text-[14px] font-medium text-[#F8FAFC]">
             Full-Book Chapter Audiobook ({totalPagesHint} pages)
           </p>
-          <p className="text-[13px] text-[#5a5c53]">
+          <p className="text-[13px] text-[#94A3B8]">
             Background synthesis with automatic chapter detection &amp; page-level resume cache
           </p>
         </div>
+
+        <label className="flex items-center gap-2 text-[12px] text-[#94A3B8]">
+          Visibility
+          <select
+            value={visibility}
+            onChange={(event) => setVisibility(event.target.value as 'private' | 'public' | 'unlisted')}
+            disabled={starting || isRunning}
+            className="rounded-full border border-[#F8FAFC]/15 bg-[#18233A] px-3 py-2 text-[12px] text-[#F8FAFC] outline-none focus:border-[#14B8A6]"
+          >
+            <option value="private">Private</option>
+            <option value="public">Public</option>
+            <option value="unlisted">Unlisted link</option>
+          </select>
+        </label>
 
         <button
           type="button"
           onClick={() => void startJob()}
           disabled={starting || isRunning || !pdfFile}
-          className="h-10 px-5 rounded-full bg-[#22261f] text-[#efe9e0] text-[14px] font-medium inline-flex items-center gap-2 hover:bg-[#2e5b44] transition-colors disabled:opacity-55 cursor-pointer"
+          className="h-10 px-5 rounded-full bg-[#F8FAFC] text-[#0B1020] text-[14px] font-medium inline-flex items-center gap-2 hover:bg-[#14B8A6] transition-colors disabled:opacity-55 cursor-pointer"
         >
           {starting || isRunning ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -153,15 +181,15 @@ export function AudiobookJobPanel({
       {/* Progress Bar */}
       {isRunning && job && (
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[13px] font-mono-num text-[#5a5c53]">
+          <div className="flex items-center justify-between text-[13px] font-mono-num text-[#94A3B8]">
             <span>
               Status: {job.status} · {job.done_pages} / {job.total_pages} pages
             </span>
             <span>{job.progress}%</span>
           </div>
-          <div className="w-full h-2 rounded-full bg-[#22261f]/10 overflow-hidden">
+          <div className="w-full h-2 rounded-full bg-[#F8FAFC]/10 overflow-hidden">
             <div
-              className="h-full bg-[#2e5b44] transition-all duration-300"
+              className="h-full bg-[#14B8A6] transition-all duration-300"
               style={{ width: `${job.progress}%` }}
             />
           </div>
@@ -170,12 +198,12 @@ export function AudiobookJobPanel({
 
       {/* Error + Retry */}
       {error && (
-        <div className="p-3 rounded-[10px] bg-[#fef2f2] border border-[#dc2626]/20 flex flex-wrap items-center justify-between gap-3 text-[13px] text-[#991b1b]">
+        <div className="p-3 rounded-[10px] bg-[#3B1F2A] border border-[#FB7185]/20 flex flex-wrap items-center justify-between gap-3 text-[13px] text-[#FDA4AF]">
           <span>{error}</span>
           <button
             type="button"
             onClick={() => void startJob()}
-            className="h-8 px-3.5 rounded-full bg-[#991b1b] text-white text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+            className="h-8 px-3.5 rounded-full bg-[#FDA4AF] text-white text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Retry (Resumes Cache)</span>
@@ -186,8 +214,14 @@ export function AudiobookJobPanel({
       {/* Chapter List */}
       {job?.status === 'done' && job.chapters.length > 0 && (
         <div className="space-y-2">
+          {shareUrl && (
+            <button type="button" onClick={() => void copyShareUrl()} className="inline-flex items-center gap-2 rounded-full border border-[#14B8A6]/35 px-3 py-2 text-[12px] font-medium text-[#5EEAD4] hover:bg-[#0F2F2C]">
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? 'Share link copied' : 'Copy unlisted share link'}
+            </button>
+          )}
           {job.skipped_pages.length > 0 && (
-            <p className="text-[12px] text-[#5a5c53]">
+            <p className="text-[12px] text-[#94A3B8]">
               Note: skipped {job.skipped_pages.length} unreadable/failed page(s):{' '}
               {job.skipped_pages.join(', ')}
             </p>
@@ -200,15 +234,15 @@ export function AudiobookJobPanel({
                   key={ch.audio_url}
                   className={`p-3 rounded-[10px] border flex items-center justify-between gap-3 ${
                     isActive
-                      ? 'border-[#2e5b44] bg-[#eef3ef]'
-                      : 'border-[#22261f]/10 bg-[#f7f3ec]'
+                      ? 'border-[#14B8A6] bg-[#0F2F2C]'
+                      : 'border-[#F8FAFC]/10 bg-[#18233A]'
                   }`}
                 >
                   <div className="min-w-0">
-                    <p className="text-[14px] font-medium text-[#22261f] truncate">
+                    <p className="text-[14px] font-medium text-[#F8FAFC] truncate">
                       {ch.title}
                     </p>
-                    <p className="text-[12px] font-mono-num text-[#5a5c53]">
+                    <p className="text-[12px] font-mono-num text-[#94A3B8]">
                       Pages {ch.start_page}–{ch.end_page} · {formatDuration(ch.duration_sec)}
                     </p>
                   </div>
@@ -216,7 +250,7 @@ export function AudiobookJobPanel({
                     <button
                       type="button"
                       onClick={() => onPlayChapter(ch)}
-                      className="h-8 px-3 rounded-full bg-[#2e5b44] text-white text-[12px] font-medium inline-flex items-center gap-1 hover:opacity-90 cursor-pointer"
+                      className="h-8 px-3 rounded-full bg-[#14B8A6] text-white text-[12px] font-medium inline-flex items-center gap-1 hover:opacity-90 cursor-pointer"
                     >
                       <Play className="w-3 h-3" />
                       <span>Play</span>
@@ -224,7 +258,7 @@ export function AudiobookJobPanel({
                     <a
                       href={apiUrl(ch.audio_url)}
                       download
-                      className="h-8 px-3 rounded-full border border-[#22261f]/15 bg-[#efe9e0] text-[#22261f] text-[12px] font-medium inline-flex items-center gap-1 hover:border-[#2e5b44]"
+                      className="h-8 px-3 rounded-full border border-[#F8FAFC]/15 bg-[#0B1020] text-[#F8FAFC] text-[12px] font-medium inline-flex items-center gap-1 hover:border-[#14B8A6]"
                     >
                       <Download className="w-3 h-3" />
                       <span>MP3</span>

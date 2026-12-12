@@ -9,6 +9,10 @@ services:
     envVars:
       - key: PORT
         value: "8000"
+      - key: BOLOREADER_AUTH_SECRET
+        generateValue: true
+      # Optional: add BOLOREADER_LLM_API_KEY in the Render dashboard to enable
+      # provider-assisted chatbot answers. The local grounded fallback works without it.
     # Note: On a paid Render plan, uncomment below to persist SQLite & MP3 cache across restarts:
     # disk:
     #   name: bolopaper-storage

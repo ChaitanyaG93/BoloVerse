@@ -42,19 +42,19 @@ export function HeroWindow() {
   const current = DEMO_CASES[activeIdx]
 
   return (
-    <div className="hero-lit-frame hero-frame-fade rounded-t-[20px] pt-7 px-4 md:px-8 overflow-hidden border border-b-0 border-[#22261f]/12">
-      <div className="max-w-[920px] mx-auto rounded-t-[14px] bg-[#1c1f1a] text-[#efe9e0] border border-b-0 border-white/10 shadow-[0_24px_60px_-20px_rgba(34,38,31,0.45)] overflow-hidden">
+    <div className="hero-lit-frame hero-frame-fade rounded-t-[20px] pt-7 px-4 md:px-8 overflow-hidden border border-b-0 border-[#F8FAFC]/12">
+      <div className="max-w-[920px] mx-auto rounded-t-[14px] bg-[#1c1f1a] text-[#0B1020] border border-b-0 border-white/10 shadow-[0_24px_60px_-20px_rgba(34,38,31,0.45)] overflow-hidden">
         {/* Window Chrome */}
-        <div className="h-10 px-4 border-b border-white/8 flex items-center justify-between text-[12px] text-[#a19e96]">
+        <div className="h-10 px-4 border-b border-white/8 flex items-center justify-between text-[12px] text-[#94A3B8]">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
             <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
             <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
-            <span className="ml-2 font-mono-num text-[#efe9e0]/85">
-              bolopaper — formula-studio
+            <span className="ml-2 font-mono-num text-[#0B1020]/85">
+              boloreader — adaptive-reading
             </span>
           </div>
-          <span className="hidden sm:inline font-mono-num text-[#86efac]">
+          <span className="hidden sm:inline font-mono-num text-[#5EEAD4]">
             LaTeX + Neural TTS
           </span>
         </div>
@@ -63,8 +63,8 @@ export function HeroWindow() {
         <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] min-h-[270px]">
           {/* Left Equation Queue */}
           <div className="hidden md:flex flex-col gap-1.5 p-3 border-r border-white/8 bg-white/[0.02]">
-            <p className="px-2.5 py-1 text-[11px] font-mono-num uppercase tracking-wider text-[#a19e96]">
-              Paper &amp; Textbook Equations
+            <p className="px-2.5 py-1 text-[11px] font-mono-num uppercase tracking-wider text-[#94A3B8]">
+              Document Intelligence
             </p>
             {DEMO_CASES.map((item, idx) => (
               <button
@@ -73,8 +73,8 @@ export function HeroWindow() {
                 onClick={() => setActiveIdx(idx)}
                 className={`text-left px-3 py-2.5 rounded-[8px] transition-colors cursor-pointer ${
                   idx === activeIdx
-                    ? 'bg-white/10 text-[#efe9e0]'
-                    : 'text-[#a19e96] hover:bg-white/5'
+                    ? 'bg-white/10 text-[#0B1020]'
+                    : 'text-[#94A3B8] hover:bg-white/5'
                 }`}
               >
                 <span className="block text-[13px] font-medium">{item.title}</span>
@@ -91,8 +91,8 @@ export function HeroWindow() {
               <div className="px-3.5 py-2 rounded-[8px] bg-white/[0.06] border border-white/10 text-[15px] sm:text-[17px] text-white overflow-x-auto max-w-full">
                 <MathText latex={current.latex} />
               </div>
-              <span className="hidden sm:inline-flex items-center gap-1.5 text-[12px] font-mono-num text-[#a19e96]">
-                <Volume2 className="w-3.5 h-3.5 text-[#86efac]" />
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-[12px] font-mono-num text-[#94A3B8]">
+                <Volume2 className="w-3.5 h-3.5 text-[#5EEAD4]" />
                 AriaNeural
               </span>
             </div>
@@ -101,19 +101,19 @@ export function HeroWindow() {
               <div className="p-3 rounded-[8px] bg-[#ef4444]/10 border border-[#ef4444]/20">
                 <div className="flex items-center gap-1.5 text-[11px] font-mono-num text-[#fca5a5] mb-1">
                   <XCircle className="w-3.5 h-3.5" />
-                  <span>STANDARD PDF READER</span>
+                  <span>STANDARD DOCUMENT READER</span>
                 </div>
-                <p className="text-[13px] font-mono-num text-[#efe9e0]/75 line-through decoration-[#fca5a5]/50">
+                <p className="text-[13px] font-mono-num text-[#0B1020]/75 line-through decoration-[#fca5a5]/50">
                   &ldquo;{current.broken}&rdquo;
                 </p>
               </div>
 
-              <div className="p-3 rounded-[8px] bg-[#2e5b44]/35 border border-[#86efac]/25">
-                <div className="flex items-center gap-1.5 text-[11px] font-mono-num text-[#86efac] mb-1">
+              <div className="p-3 rounded-[8px] bg-[#14B8A6]/35 border border-[#5EEAD4]/25">
+                <div className="flex items-center gap-1.5 text-[11px] font-mono-num text-[#5EEAD4] mb-1">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>BOLOPAPER OUTPUT</span>
+                  <span>BOLOREADER OUTPUT</span>
                 </div>
-                <p className="text-[13px] leading-relaxed text-[#efe9e0]">
+                <p className="text-[13px] leading-relaxed text-[#0B1020]">
                   &ldquo;{current.spoken}&rdquo;
                 </p>
               </div>
@@ -125,7 +125,7 @@ export function HeroWindow() {
                 (h, i) => (
                   <span
                     key={i}
-                    className="flex-1 rounded-full bg-[#86efac]/55 transition-all duration-500"
+                    className="flex-1 rounded-full bg-[#5EEAD4]/55 transition-all duration-500"
                     style={{ height: `${Math.max(6, ((h + activeIdx * 7) % 24) + 6)}px` }}
                   />
                 ),

@@ -80,6 +80,11 @@ pip install -r requirements.txt
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
+For local authentication, copy `backend/.env.example` to `backend/.env` and set
+`BOLOREADER_AUTH_SECRET` to a long random value. The optional LLM variables enable
+provider-assisted document answers; without them, BoloReader uses its local
+document-grounded fallback.
+
 ### 2. Frontend
 
 ```bash
@@ -93,6 +98,13 @@ Open `http://localhost:5173` in your browser (or `npm run dev -- --host 0.0.0.0 
 ---
 
 ## Key API Endpoints
+
+New BoloReader AI endpoints:
+
+- `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me` - Account authentication
+- `POST /api/jobs/{job_id}/chat` - Ask grounded questions with page citations
+- `POST /api/jobs/{job_id}/quiz` - Generate document-grounded revision questions
+- `PATCH /api/jobs/{job_id}/visibility` - Change Private/Public/Unlisted visibility
 
 - `GET /api/health` — Health check
 - `GET /api/voices` — Available `edge-tts` voices

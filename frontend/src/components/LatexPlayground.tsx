@@ -85,18 +85,18 @@ export function LatexPlayground() {
   const previewLatex = mathMatch ? mathMatch[1] : input
 
   return (
-    <div className="bg-[#f7f3ec] border border-[#22261f]/12 rounded-[16px] p-6 md:p-8 space-y-6">
+    <div className="bg-[#18233A] border border-[#F8FAFC]/12 rounded-[16px] p-6 md:p-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[13px] font-medium text-[#5a5c53] mr-1">
-            Paper &amp; benchmark presets:
+          <span className="text-[13px] font-medium text-[#94A3B8] mr-1">
+            Document &amp; learning presets:
           </span>
           {PRESET_FORMULAS.map((preset) => (
             <button
               key={preset.label}
               type="button"
               onClick={() => void handleTranslate(preset.latex)}
-              className="h-8 px-3.5 rounded-full border border-[#22261f]/15 bg-[#efe9e0] text-[13px] font-medium text-[#22261f] hover:border-[#2e5b44] hover:text-[#2e5b44] transition-colors cursor-pointer"
+              className="h-8 px-3.5 rounded-full border border-[#F8FAFC]/15 bg-[#0B1020] text-[13px] font-medium text-[#F8FAFC] hover:border-[#14B8A6] hover:text-[#14B8A6] transition-colors cursor-pointer"
             >
               {preset.label}
             </button>
@@ -104,7 +104,7 @@ export function LatexPlayground() {
         </div>
 
         {/* Live KaTeX Preview */}
-        <div className="px-4 py-2 rounded-[10px] bg-white border border-[#22261f]/10 text-[15px] sm:text-[16px] text-[#22261f] overflow-x-auto max-w-full">
+        <div className="px-4 py-2 rounded-[10px] bg-white border border-[#F8FAFC]/10 text-[15px] sm:text-[16px] text-[#F8FAFC] overflow-x-auto max-w-full">
           <MathText latex={previewLatex} />
         </div>
       </div>
@@ -113,7 +113,7 @@ export function LatexPlayground() {
         <div className="space-y-2">
           <label
             htmlFor="latex-input"
-            className="block text-[13px] font-medium text-[#5a5c53]"
+            className="block text-[13px] font-medium text-[#94A3B8]"
           >
             1. Raw LaTeX Input
           </label>
@@ -122,17 +122,17 @@ export function LatexPlayground() {
             rows={4}
             value={input}
             onChange={(e) => void handleTranslate(e.target.value)}
-            className="w-full p-4 rounded-[10px] border border-[#22261f]/15 bg-[#efe9e0]/65 font-mono-num text-[14px] text-[#22261f] focus:outline-2 focus:outline-[#2e5b44]"
+            className="w-full p-4 rounded-[10px] border border-[#F8FAFC]/15 bg-[#0B1020]/65 font-mono-num text-[14px] text-[#F8FAFC] focus:outline-2 focus:outline-[#14B8A6]"
             placeholder="Paste LaTeX like $e^{ix} = \cos(x) + i\sin(x)$..."
           />
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5 text-[13px] font-medium text-[#991b1b]">
+          <div className="flex items-center gap-1.5 text-[13px] font-medium text-[#FDA4AF]">
             <XCircle className="w-3.5 h-3.5" />
             <span>2. Traditional Reader (Broken)</span>
           </div>
-          <div className="min-h-[114px] p-4 rounded-[10px] border border-[#dc2626]/20 bg-[#fef2f2]/70 font-mono-num text-[14px] leading-relaxed text-[#7f1d1d]">
+          <div className="min-h-[114px] p-4 rounded-[10px] border border-[#FB7185]/20 bg-[#3B1F2A]/70 font-mono-num text-[14px] leading-relaxed text-[#FECDD3]">
             {naiveBroken || 'Broken output simulation...'}
           </div>
         </div>
@@ -140,13 +140,13 @@ export function LatexPlayground() {
         <div className="space-y-2 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#2e5b44]">
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#14B8A6]">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>3. BoloPaper Spoken English</span>
+                <span>3. BoloReader Spoken English</span>
               </span>
-              {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2e5b44]" />}
+              {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#14B8A6]" />}
             </div>
-            <div className="min-h-[114px] p-4 rounded-[10px] border border-[#2e5b44]/30 bg-[#eef3ef] text-[15px] leading-relaxed text-[#22261f]">
+            <div className="min-h-[114px] p-4 rounded-[10px] border border-[#14B8A6]/30 bg-[#0F2F2C] text-[15px] leading-relaxed text-[#F8FAFC]">
               {spoken || 'Translation will appear here...'}
             </div>
           </div>
@@ -158,7 +158,7 @@ export function LatexPlayground() {
           type="button"
           onClick={() => void handleSpeak()}
           disabled={speaking || !spoken.trim()}
-          className="h-11 px-6 rounded-full bg-[#22261f] text-[#efe9e0] text-[14px] font-medium inline-flex items-center gap-2 hover:bg-[#2e5b44] transition-colors disabled:opacity-50 cursor-pointer"
+          className="h-11 px-6 rounded-full bg-[#F8FAFC] text-[#0B1020] text-[14px] font-medium inline-flex items-center gap-2 hover:bg-[#14B8A6] transition-colors disabled:opacity-50 cursor-pointer"
         >
           {speaking ? (
             <Loader2 className="w-4 h-4 animate-spin" />

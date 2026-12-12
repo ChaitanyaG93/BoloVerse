@@ -5,21 +5,26 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import re
+import secrets
 import uuid
+import urllib.error
+import urllib.request
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, AsyncIterator
 
 import edge_tts
-from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from .jobs import create_job, delete_job, get_job, list_jobs, recover_stale_jobs, update_job
+from .jobs import can_access_job, create_job, delete_job, get_job, list_jobs, recover_stale_jobs, set_visibility, update_job
+from .auth import authenticate_user, create_token, create_user, get_user_by_id, init_auth_db, verify_token
 from .latex_to_speech import simulate_naive_reader, translate_text_with_math
 from .pdf_engine import _PYMUPDF_LOCK, analyze_pdf_bytes, extract_all_pages_with_stats
 
@@ -39,8 +44,65 @@ ALLOWED_VOICES = {
     "mr-IN-AarohiNeural": "Aarohi (Marathi)",
 }
 
+
+def classify_document(filename: str, text: str) -> dict[str, str]:
+    haystack = f"{filename} {text}".lower()
+    rules = [
+        ("mathematics", "Mathematics Mode", ("equation", "theorem", "algebra", "calculus", "integral", "proof")),
+        ("science", "Science Mode", ("experiment", "hypothesis", "laboratory", "dataset", "molecule", "physics")),
+        ("legal", "Legal Mode", ("agreement", "contract", "whereas", "liability", "clause", "terms and conditions")),
+        ("business", "Business Mode", ("revenue", "market analysis", "quarterly", "stakeholder", "strategy", "profit")),
+        ("fiction", "Fiction Mode", ("chapter", "once upon", "novel", "character", "prologue", "epilogue")),
+        ("textbook", "Textbook Mode", ("exercise", "learning objectives", "definition", "review questions", "lesson")),
+    ]
+    best_key, best_label, best_score = "general", "General Reading Mode", 0
+    for key, label, terms in rules:
+        score = sum(haystack.count(term) for term in terms)
+        if score > best_score:
+            best_key, best_label, best_score = key, label, score
+    return {"key": best_key, "label": best_label}
+
+
+def _llm_answer(question: str, citations: list[dict[str, Any]]) -> str | None:
+    """Use an optional OpenAI-compatible endpoint; return None for local fallback."""
+    api_key = os.getenv("BOLOREADER_LLM_API_KEY")
+    if not api_key:
+        return None
+    base_url = os.getenv("BOLOREADER_LLM_BASE_URL", "https://api.openai.com/v1")
+    model = os.getenv("BOLOREADER_LLM_MODEL", "gpt-4o-mini")
+    context = "\n\n".join(
+        f"[Page {item['page']}] {item['excerpt']}" for item in citations
+    )
+    payload = json.dumps(
+        {
+            "model": model,
+            "temperature": 0.2,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Answer only from the supplied document excerpts. Cite page numbers in the answer and say when the excerpts are insufficient.",
+                },
+                {"role": "user", "content": f"Question: {question}\n\nDocument excerpts:\n{context}"},
+            ],
+        }
+    ).encode()
+    request = urllib.request.Request(
+        f"{base_url.rstrip('/')}/chat/completions",
+        data=payload,
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            data = json.loads(response.read().decode())
+        content = data.get("choices", [{}])[0].get("message", {}).get("content")
+        return str(content).strip() if content else None
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError, IndexError):
+        return None
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    init_auth_db()
     recover_stale_jobs()
     yield
 
@@ -83,9 +145,79 @@ class AudiobookRequest(BaseModel):
     title: str = Field(default="bolopaper-audiobook")
 
 
+class AuthRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=160)
+    password: str = Field(..., min_length=8, max_length=128)
+
+
+class SignupRequest(AuthRequest):
+    name: str = Field(..., min_length=2, max_length=80)
+
+
+class VisibilityRequest(BaseModel):
+    visibility: str = Field(..., pattern="^(private|public|unlisted)$")
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(..., min_length=2, max_length=2000)
+
+
+class QuizRequest(BaseModel):
+    count: int = Field(default=3, ge=1, le=5)
+
+
+def current_user(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Authentication required")
+    user_id = verify_token(authorization.split(" ", 1)[1].strip())
+    user = get_user_by_id(user_id) if user_id else None
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    return user
+
+
+def optional_user(authorization: str | None = Header(default=None)) -> dict[str, Any] | None:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return None
+    user_id = verify_token(authorization.split(" ", 1)[1].strip())
+    return get_user_by_id(user_id) if user_id else None
+
+
+def require_job_access(
+    job_id: str,
+    user: dict[str, Any] | None,
+    share_token: str | None = None,
+) -> None:
+    owner_id = user["id"] if user else None
+    if not can_access_job(job_id, owner_id=owner_id, share_token=share_token):
+        raise HTTPException(status_code=403, detail="You do not have access to this document")
+
+
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/api/auth/signup")
+def signup(req: SignupRequest) -> dict[str, Any]:
+    try:
+        user = create_user(req.name, req.email, req.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"user": user, "token": create_token(user)}
+
+
+@app.post("/api/auth/login")
+def login(req: AuthRequest) -> dict[str, Any]:
+    user = authenticate_user(req.email, req.password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+    return {"user": user, "token": create_token(user)}
+
+
+@app.get("/api/auth/me")
+def me(user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+    return {"user": user}
 
 
 @app.get("/api/voices")
@@ -100,7 +232,10 @@ async def analyze_pdf(file: UploadFile = File(...)) -> dict:
     pdf_bytes = await file.read()
     if len(pdf_bytes) > 50 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="PDF must be under 50 MB")
-    return analyze_pdf_bytes(pdf_bytes, file.filename)
+    result = analyze_pdf_bytes(pdf_bytes, file.filename)
+    sample_text = " ".join(page.get("raw_text", "") for page in result.get("pages", []))
+    result["document_mode"] = classify_document(file.filename, sample_text)
+    return result
 
 
 @app.post("/api/translate-latex")
@@ -527,12 +662,18 @@ async def start_audiobook_job(
     file: UploadFile = File(...),
     voice: str = Form("en-US-AriaNeural"),
     rate: str = Form("+0%"),
+    visibility: str = Form("private"),
+    user: dict[str, Any] | None = Depends(optional_user),
 ) -> dict[str, str]:
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Please upload a valid .pdf file")
     pdf_bytes = await file.read()
     if len(pdf_bytes) > 50 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="PDF must be under 50 MB")
+    if visibility not in {"private", "public", "unlisted"}:
+        raise HTTPException(status_code=400, detail="Visibility must be private, public, or unlisted")
+    if user is None:
+        visibility = "public"
 
     chosen_voice = voice if voice in ALLOWED_VOICES else "en-US-AriaNeural"
     spoken_pages, chapters, page_meta, full_pages = await run_in_threadpool(
@@ -553,6 +694,9 @@ async def start_audiobook_job(
         voice=chosen_voice,
         rate=rate,
         title=book_title,
+        owner_id=user["id"] if user else None,
+        visibility=visibility,
+        share_token=secrets.token_urlsafe(18) if visibility == "unlisted" else None,
     )
     background_tasks.add_task(
         _run_audiobook_job,
@@ -564,7 +708,7 @@ async def start_audiobook_job(
         book_title,
         page_meta,
     )
-    return {"job_id": job_id}
+    return {"job_id": job_id, "visibility": visibility}
 
 
 def _format_job_response(job: dict[str, Any]) -> dict[str, Any]:
@@ -579,6 +723,9 @@ def _format_job_response(job: dict[str, Any]) -> dict[str, Any]:
     return {
         "job_id": job["id"],
         "title": job.get("title", "Untitled Book"),
+        "visibility": job.get("visibility", "public"),
+        "owner_id": job.get("owner_id"),
+        "share_token": job.get("share_token"),
         "status": job["status"],
         "progress": job["progress"],
         "done_pages": job["done_pages"],
@@ -596,20 +743,114 @@ def _format_job_response(job: dict[str, Any]) -> dict[str, Any]:
 
 
 @app.get("/api/jobs")
-def list_audiobook_jobs() -> list[dict[str, Any]]:
-    return [_format_job_response(j) for j in list_jobs(limit=25)]
+def list_audiobook_jobs(user: dict[str, Any] | None = Depends(optional_user)) -> list[dict[str, Any]]:
+    owner_id = user["id"] if user else None
+    return [_format_job_response(j) for j in list_jobs(limit=25, owner_id=owner_id)]
+
+
+@app.patch("/api/jobs/{job_id}/visibility")
+def change_job_visibility(
+    job_id: str,
+    req: VisibilityRequest,
+    user: dict[str, Any] = Depends(current_user),
+) -> dict[str, Any]:
+    share_token = secrets.token_urlsafe(18) if req.visibility == "unlisted" else None
+    if not set_visibility(job_id, req.visibility, user["id"], share_token):
+        raise HTTPException(status_code=404, detail="Owned document not found")
+    job = get_job(job_id)
+    return _format_job_response(job) if job else {"job_id": job_id, "visibility": req.visibility}
 
 
 @app.get("/api/jobs/{job_id}")
-def read_audiobook_job(job_id: str) -> dict[str, Any]:
+def read_audiobook_job(job_id: str, share_token: str | None = None, user: dict[str, Any] | None = Depends(optional_user)) -> dict[str, Any]:
+    require_job_access(job_id, user, share_token)
     job = get_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
     return _format_job_response(job)
 
 
+@app.post("/api/jobs/{job_id}/chat")
+def chat_about_job(
+    job_id: str,
+    req: ChatRequest,
+    share_token: str | None = None,
+    user: dict[str, Any] | None = Depends(optional_user),
+) -> dict[str, Any]:
+    """Return a grounded answer from the most relevant extracted document pages."""
+    require_job_access(job_id, user, share_token)
+    pages_file = PAGES_CACHE_DIR / f"{Path(job_id).name}.json"
+    if not pages_file.exists():
+        raise HTTPException(status_code=404, detail="Document text is not available yet")
+
+    pages: list[dict[str, Any]] = json.loads(pages_file.read_text(encoding="utf-8"))
+    stop_words = {
+        "what", "where", "when", "which", "this", "that", "with", "from", "about",
+        "explain", "please", "does", "have", "into", "are", "the", "and", "for",
+    }
+    terms = [term for term in re.findall(r"[a-zA-Z0-9]{3,}", req.question.lower()) if term not in stop_words]
+    ranked: list[tuple[int, int, dict[str, Any]]] = []
+    for index, page in enumerate(pages):
+        text = str(page.get("raw_text") or page.get("spoken_text") or "")
+        lower_text = text.lower()
+        score = sum(lower_text.count(term) for term in terms)
+        if score > 0:
+            ranked.append((score, index, page))
+    ranked.sort(key=lambda item: (-item[0], item[1]))
+    selected = ranked[:3] or [(0, index, page) for index, page in enumerate(pages[:2])]
+    citations = [
+        {
+            "page": index + 1,
+            "excerpt": re.sub(r"\s+", " ", str(page.get("raw_text") or page.get("spoken_text") or ""))[:360],
+        }
+        for _, index, page in selected
+    ]
+    if not citations:
+        raise HTTPException(status_code=404, detail="No readable text was found in this document")
+
+    local_answer = "Based on the most relevant document passages, " + " ".join(
+        citation["excerpt"] for citation in citations
+    )
+    answer = _llm_answer(req.question, citations) or local_answer
+    return {
+        "answer": answer[:1100],
+        "citations": citations,
+        "mode": "llm-assisted" if answer != local_answer else "document-grounded fallback",
+    }
+
+
+@app.post("/api/jobs/{job_id}/quiz")
+def generate_document_quiz(
+    job_id: str,
+    req: QuizRequest,
+    share_token: str | None = None,
+    user: dict[str, Any] | None = Depends(optional_user),
+) -> dict[str, Any]:
+    require_job_access(job_id, user, share_token)
+    pages_file = PAGES_CACHE_DIR / f"{Path(job_id).name}.json"
+    if not pages_file.exists():
+        raise HTTPException(status_code=404, detail="Document text is not available yet")
+    pages: list[dict[str, Any]] = json.loads(pages_file.read_text(encoding="utf-8"))
+    questions: list[dict[str, Any]] = []
+    for index, page in enumerate(pages[: req.count]):
+        text = re.sub(r"\s+", " ", str(page.get("raw_text") or page.get("spoken_text") or "")).strip()
+        if not text:
+            continue
+        questions.append(
+            {
+                "question": f"What key idea is introduced on page {index + 1}?",
+                "answer": text[:220],
+                "source_page": index + 1,
+            }
+        )
+    if not questions:
+        raise HTTPException(status_code=404, detail="No readable text was found in this document")
+    return {"questions": questions, "mode": "document-grounded prototype"}
+
+
 @app.get("/api/jobs/{job_id}/page/{page_num}")
-def read_job_page(job_id: str, page_num: int) -> dict[str, Any]:
+def read_job_page(job_id: str, page_num: int, share_token: str | None = None, user: dict[str, Any] | None = Depends(optional_user)) -> dict[str, Any]:
+    require_job_access(job_id, user, share_token)
     pages_file = PAGES_CACHE_DIR / f"{Path(job_id).name}.json"
     if not pages_file.exists():
         raise HTTPException(status_code=404, detail="Page store not found for this job")
@@ -620,7 +861,8 @@ def read_job_page(job_id: str, page_num: int) -> dict[str, Any]:
 
 
 @app.get("/api/jobs/{job_id}/pdf")
-def read_job_pdf(job_id: str) -> FileResponse:
+def read_job_pdf(job_id: str, share_token: str | None = None, user: dict[str, Any] | None = Depends(optional_user)) -> FileResponse:
+    require_job_access(job_id, user, share_token)
     pdf_file = PDF_STORE_DIR / f"{Path(job_id).name}.pdf"
     if not pdf_file.exists():
         raise HTTPException(status_code=404, detail="PDF file not stored for this job")
@@ -632,7 +874,8 @@ def read_job_pdf(job_id: str) -> FileResponse:
 
 
 @app.get("/api/jobs/{job_id}/page/{page_num}/layout")
-def read_job_page_layout(job_id: str, page_num: int) -> dict[str, Any]:
+def read_job_page_layout(job_id: str, page_num: int, share_token: str | None = None, user: dict[str, Any] | None = Depends(optional_user)) -> dict[str, Any]:
+    require_job_access(job_id, user, share_token)
     import pymupdf
 
     pdf_file = PDF_STORE_DIR / f"{Path(job_id).name}.pdf"
@@ -662,7 +905,8 @@ def read_job_page_layout(job_id: str, page_num: int) -> dict[str, Any]:
 
 
 @app.get("/api/jobs/{job_id}/page/{page_num}/image")
-def read_job_page_image(job_id: str, page_num: int) -> Response:
+def read_job_page_image(job_id: str, page_num: int, share_token: str | None = None, user: dict[str, Any] | None = Depends(optional_user)) -> Response:
+    require_job_access(job_id, user, share_token)
     import pymupdf
 
     pdf_file = PDF_STORE_DIR / f"{Path(job_id).name}.pdf"
@@ -684,7 +928,8 @@ def read_job_page_image(job_id: str, page_num: int) -> Response:
 
 
 @app.delete("/api/jobs/{job_id}")
-def remove_audiobook_job(job_id: str) -> dict[str, str]:
+def remove_audiobook_job(job_id: str, user: dict[str, Any] | None = Depends(optional_user)) -> dict[str, str]:
+    require_job_access(job_id, user)
     if not delete_job(job_id):
         raise HTTPException(status_code=404, detail="Job not found")
     safe_id = Path(job_id).name
@@ -698,9 +943,11 @@ async def revoice_audiobook_job(
     job_id: str,
     req: RevoiceRequest,
     background_tasks: BackgroundTasks,
+    user: dict[str, Any] | None = Depends(optional_user),
 ) -> dict[str, str]:
     """Regenerate an existing book's chapters in a different voice without re-uploading."""
     orig = get_job(job_id)
+    require_job_access(job_id, user)
     if orig is None:
         raise HTTPException(status_code=404, detail="Job not found")
     pages_file = PAGES_CACHE_DIR / f"{Path(job_id).name}.json"

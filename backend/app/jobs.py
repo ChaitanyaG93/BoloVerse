@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hmac
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,6 +30,9 @@ def init_db() -> None:
             CREATE TABLE IF NOT EXISTS jobs (
                 id TEXT PRIMARY KEY,
                 title TEXT NOT NULL DEFAULT 'Untitled Book',
+                owner_id TEXT,
+                visibility TEXT NOT NULL DEFAULT 'public',
+                share_token TEXT,
                 status TEXT NOT NULL,
                 progress INTEGER NOT NULL DEFAULT 0,
                 total_pages INTEGER NOT NULL DEFAULT 0,
@@ -49,6 +53,12 @@ def init_db() -> None:
             conn.execute(
                 "ALTER TABLE jobs ADD COLUMN title TEXT NOT NULL DEFAULT 'Untitled Book'"
             )
+        if "owner_id" not in cols:
+            conn.execute("ALTER TABLE jobs ADD COLUMN owner_id TEXT")
+        if "visibility" not in cols:
+            conn.execute("ALTER TABLE jobs ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public'")
+        if "share_token" not in cols:
+            conn.execute("ALTER TABLE jobs ADD COLUMN share_token TEXT")
         conn.commit()
 
 
@@ -58,6 +68,9 @@ def create_job(
     voice: str,
     rate: str,
     title: str = "Untitled Book",
+    owner_id: str | None = None,
+    visibility: str = "public",
+    share_token: str | None = None,
 ) -> None:
     """Insert a newly queued audiobook job."""
     now = datetime.now(timezone.utc).isoformat()
@@ -65,10 +78,10 @@ def create_job(
     with _connect() as conn:
         conn.execute(
             """
-            INSERT INTO jobs (id, title, status, progress, total_pages, done_pages, voice, rate, error, result_json, created_at)
-            VALUES (?, ?, 'queued', 0, ?, 0, ?, ?, NULL, NULL, ?)
+            INSERT INTO jobs (id, title, owner_id, visibility, share_token, status, progress, total_pages, done_pages, voice, rate, error, result_json, created_at)
+            VALUES (?, ?, ?, ?, ?, 'queued', 0, ?, 0, ?, ?, NULL, NULL, ?)
             """,
-            (job_id, clean_title, total_pages, voice, rate, now),
+            (job_id, clean_title, owner_id, visibility, share_token, total_pages, voice, rate, now),
         )
         conn.commit()
 
@@ -129,13 +142,53 @@ def get_job(job_id: str) -> dict[str, Any] | None:
     return _hydrate_row(row)
 
 
-def list_jobs(limit: int = 25) -> list[dict[str, Any]]:
+def list_jobs(limit: int = 25, owner_id: str | None = None) -> list[dict[str, Any]]:
     """List recent audiobook jobs ordered newest-first."""
     with _connect() as conn:
-        rows = conn.execute(
-            "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (limit,)
-        ).fetchall()
+        if owner_id:
+            rows = conn.execute(
+                "SELECT * FROM jobs WHERE visibility = 'public' OR owner_id = ? ORDER BY created_at DESC LIMIT ?",
+                (owner_id, limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM jobs WHERE visibility = 'public' ORDER BY created_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
     return [_hydrate_row(r) for r in rows]
+
+
+def can_access_job(
+    job_id: str,
+    owner_id: str | None = None,
+    share_token: str | None = None,
+) -> bool:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT owner_id, visibility, share_token FROM jobs WHERE id = ?",
+            (job_id,),
+        ).fetchone()
+    if row is None:
+        return False
+    if row[1] == "public":
+        return True
+    if owner_id and row[0] == owner_id:
+        return True
+    return bool(
+        share_token
+        and row[1] == "unlisted"
+        and hmac.compare_digest(share_token, row[2] or "")
+    )
+
+
+def set_visibility(job_id: str, visibility: str, owner_id: str, share_token: str | None = None) -> bool:
+    with _connect() as conn:
+        cur = conn.execute(
+            "UPDATE jobs SET visibility = ?, share_token = ? WHERE id = ? AND owner_id = ?",
+            (visibility, share_token, job_id, owner_id),
+        )
+        conn.commit()
+        return cur.rowcount > 0
 
 
 def delete_job(job_id: str) -> bool:

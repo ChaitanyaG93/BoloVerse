@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { apiUrl } from '../lib/api'
+import { apiUrl, authHeaders } from '../lib/api'
 import {
   AlertCircle,
   ArrowLeft,
@@ -21,6 +21,7 @@ import {
 import { AudioWaveform } from './AudioWaveform'
 import { PdfHighlightViewer } from './PdfHighlightViewer'
 import { SeekBar } from './SeekBar'
+import { DocumentChatPanel } from './DocumentChatPanel'
 import type {
   AudiobookChapter,
   AudiobookJobStatus,
@@ -33,6 +34,7 @@ interface AudiobookAlbumProps {
   newlyCompletedJob: AudiobookJobStatus | null
   voices: VoiceOption[]
   onBackToStudio?: () => void
+  initialJobId?: string | null
 }
 
 function formatDuration(sec: number): string {
@@ -77,10 +79,12 @@ export function AudiobookAlbum({
   newlyCompletedJob,
   voices,
   onBackToStudio,
+  initialJobId,
 }: AudiobookAlbumProps) {
   const [books, setBooks] = useState<AudiobookJobStatus[]>([])
-  const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(initialJobId ?? null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [libraryScope, setLibraryScope] = useState<'all' | 'public' | 'private'>('all')
   const [activeChapterIdx, setActiveChapterIdx] = useState<number>(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -100,11 +104,13 @@ export function AudiobookAlbum({
 
   const loadLibrary = async () => {
     try {
-      const res = await fetch(apiUrl('/api/jobs'))
+      const res = await fetch(apiUrl('/api/jobs'), { headers: authHeaders() })
       if (!res.ok) return
       const data: AudiobookJobStatus[] = await res.json()
       setBooks(data)
-      if (!selectedJobId && data.length > 0) {
+      if (initialJobId && data.some((book) => book.job_id === initialJobId)) {
+        setSelectedJobId(initialJobId)
+      } else if (!selectedJobId && data.length > 0) {
         const firstReady = data.find(
           (b) => b.status === 'done' && b.audio_available !== false && b.chapters.length > 0,
         )
@@ -119,7 +125,7 @@ export function AudiobookAlbum({
   useEffect(() => {
     void loadLibrary()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshKey])
+  }, [refreshKey, initialJobId])
 
   // Keep polling Library automatically if any job is still running/queued (even after reload)
   useEffect(() => {
@@ -165,9 +171,12 @@ export function AudiobookAlbum({
     }
   }, [newlyCompletedJob])
 
-  const filteredBooks = books.filter((b) =>
-    (b.title || 'Untitled Book').toLowerCase().includes(searchQuery.trim().toLowerCase()),
-  )
+  const filteredBooks = books.filter((b) => {
+    const matchesScope = libraryScope === 'all'
+      || (libraryScope === 'public' && b.visibility === 'public')
+      || (libraryScope === 'private' && b.visibility !== 'public')
+    return matchesScope && (b.title || 'Untitled Book').toLowerCase().includes(searchQuery.trim().toLowerCase())
+  })
   const selectedBook = books.find((b) => b.job_id === selectedJobId) ?? filteredBooks[0] ?? books[0] ?? null
   const chapters: AudiobookChapter[] = selectedBook?.chapters ?? []
   const activeChapter = chapters[activeChapterIdx] ?? null
@@ -284,7 +293,7 @@ export function AudiobookAlbum({
     if (!revoicingJobId) return
     const timer = window.setInterval(async () => {
       try {
-        const res = await fetch(apiUrl(`/api/jobs/${revoicingJobId}`))
+        const res = await fetch(apiUrl(`/api/jobs/${revoicingJobId}`), { headers: authHeaders() })
         if (!res.ok) return
         const next: AudiobookJobStatus = await res.json()
         setRevoiceProgress(`${next.done_pages}/${next.total_pages}p`)
@@ -347,7 +356,7 @@ export function AudiobookAlbum({
     try {
       const res = await fetch(apiUrl(`/api/jobs/${selectedBook.job_id}/revoice`), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ voice: selectedVoice, rate: '+0%' }),
       })
       if (!res.ok) {
@@ -426,7 +435,7 @@ export function AudiobookAlbum({
 
   const handleDeleteBook = async (jobId: string) => {
     try {
-      const res = await fetch(apiUrl(`/api/jobs/${jobId}`), { method: 'DELETE' })
+      const res = await fetch(apiUrl(`/api/jobs/${jobId}`), { method: 'DELETE', headers: authHeaders() })
       if (!res.ok) return
       setBooks((prev) => {
         const remaining = prev.filter((b) => b.job_id !== jobId)
@@ -451,7 +460,7 @@ export function AudiobookAlbum({
     setClearingStale(true)
     try {
       await Promise.all(
-        stale.map((b) => fetch(apiUrl(`/api/jobs/${b.job_id}`), { method: 'DELETE' })),
+        stale.map((b) => fetch(apiUrl(`/api/jobs/${b.job_id}`), { method: 'DELETE', headers: authHeaders() })),
       )
       await loadLibrary()
     } finally {
@@ -483,14 +492,14 @@ export function AudiobookAlbum({
   const activeWordInWindow = activeWordIdx >= 0 ? Math.min(2, activeWordIdx) : 0
 
   return (
-      <div className="bg-[#f7f3ec] border border-[#22261f]/12 rounded-[16px] p-12 text-center space-y-4">
-        <div className="w-12 h-12 rounded-full bg-[#22261f]/8 text-[#22261f] mx-auto flex items-center justify-center">
+      <div className="bg-[#18233A] border border-[#F8FAFC]/12 rounded-[16px] p-12 text-center space-y-4">
+        <div className="w-12 h-12 rounded-full bg-[#F8FAFC]/8 text-[#F8FAFC] mx-auto flex items-center justify-center">
           <Library className="w-5 h-5" />
         </div>
-        <h3 className="font-display text-[22px] font-medium text-[#22261f]">
+        <h3 className="font-display text-[22px] font-medium text-[#F8FAFC]">
           Your Audiobook Library is empty
         </h3>
-        <p className="text-[15px] text-[#5a5c53] max-w-md mx-auto">
+        <p className="text-[15px] text-[#94A3B8] max-w-md mx-auto">
           Upload any textbook or PDF in the Studio to generate a chapter-by-chapter album
           saved in your history.
         </p>
@@ -498,7 +507,7 @@ export function AudiobookAlbum({
           <button
             type="button"
             onClick={onBackToStudio}
-            className="h-10 px-5 rounded-full bg-[#2e5b44] text-white text-[14px] font-medium inline-flex items-center gap-2 hover:opacity-95 cursor-pointer"
+            className="h-10 px-5 rounded-full bg-[#14B8A6] text-white text-[14px] font-medium inline-flex items-center gap-2 hover:opacity-95 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Go to Studio</span>
@@ -535,14 +544,29 @@ export function AudiobookAlbum({
       {/* Top Library Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="relative flex-1 min-w-[240px] max-w-sm">
-          <Search className="w-4 h-4 text-[#5a5c53] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search saved audiobooks..."
-            className="w-full h-10 pl-10 pr-4 rounded-full border border-[#22261f]/15 bg-[#f7f3ec] text-[14px] text-[#22261f] focus:outline-2 focus:outline-[#2e5b44]"
+            className="w-full h-10 pl-10 pr-4 rounded-full border border-[#F8FAFC]/15 bg-[#18233A] text-[14px] text-[#F8FAFC] focus:outline-2 focus:outline-[#14B8A6]"
           />
+        </div>
+
+        <div className="flex items-center gap-1 rounded-full border border-[#F8FAFC]/12 bg-[#18233A] p-1">
+          {(['all', 'private', 'public'] as const).map((scope) => (
+            <button
+              key={scope}
+              type="button"
+              onClick={() => setLibraryScope(scope)}
+              className={`rounded-full px-3 py-2 text-[12px] font-medium capitalize transition-colors ${
+                libraryScope === scope ? 'bg-[#14B8A6] text-[#07111F]' : 'text-[#94A3B8] hover:text-[#F8FAFC]'
+              }`}
+            >
+              {scope === 'private' ? 'My documents' : scope === 'public' ? 'Public library' : 'All'}
+            </button>
+          ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -552,8 +576,8 @@ export function AudiobookAlbum({
               onClick={() => setShowPdfSide((prev) => !prev)}
               className={`h-10 px-4 rounded-full border text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 showPdfSide
-                  ? 'bg-[#22261f] text-[#efe9e0] border-[#22261f]'
-                  : 'bg-[#f7f3ec] text-[#22261f] border-[#22261f]/15 hover:border-[#2e5b44]'
+                  ? 'bg-[#F8FAFC] text-[#0B1020] border-[#F8FAFC]'
+                  : 'bg-[#18233A] text-[#F8FAFC] border-[#F8FAFC]/15 hover:border-[#14B8A6]'
               }`}
             >
               <Eye className="w-4 h-4 shrink-0" />
@@ -565,7 +589,7 @@ export function AudiobookAlbum({
               type="button"
               onClick={() => void handleClearStale()}
               disabled={clearingStale}
-              className="h-10 px-4 rounded-full border border-[#dc2626]/25 bg-[#fef2f2] text-[#991b1b] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[#fee2e2] transition-colors cursor-pointer whitespace-nowrap"
+              className="h-10 px-4 rounded-full border border-[#FB7185]/25 bg-[#3B1F2A] text-[#FDA4AF] text-[13px] font-medium inline-flex items-center gap-1.5 hover:bg-[#fee2e2] transition-colors cursor-pointer whitespace-nowrap"
             >
               <Trash2 className="w-3.5 h-3.5 shrink-0" />
               <span>
@@ -577,7 +601,7 @@ export function AudiobookAlbum({
             <button
               type="button"
               onClick={onBackToStudio}
-              className="h-10 px-4 rounded-full border border-[#22261f]/15 bg-[#f7f3ec] text-[#22261f] text-[13px] font-medium inline-flex items-center gap-1.5 hover:border-[#2e5b44] cursor-pointer whitespace-nowrap"
+              className="h-10 px-4 rounded-full border border-[#F8FAFC]/15 bg-[#18233A] text-[#F8FAFC] text-[13px] font-medium inline-flex items-center gap-1.5 hover:border-[#14B8A6] cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               <span>Studio</span>
@@ -585,6 +609,8 @@ export function AudiobookAlbum({
           )}
         </div>
       </div>
+
+      {selectedBook && <DocumentChatPanel jobId={selectedBook.job_id} title={selectedBook.title} />}
 
       <div
         className={`grid grid-cols-1 gap-6 items-start ${
@@ -607,19 +633,19 @@ export function AudiobookAlbum({
             />
           </div>
         ) : (
-        <aside className="bg-[#f7f3ec] border border-[#22261f]/12 rounded-[16px] overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#22261f]/10 bg-[#e2d9cb]/45 flex items-center justify-between">
+        <aside className="bg-[#18233A] border border-[#F8FAFC]/12 rounded-[16px] overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#F8FAFC]/10 bg-[#121A2D]/45 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-[#2e5b44]" />
-              <h3 className="font-display text-[16px] font-medium text-[#22261f]">
+              <BookOpen className="w-4 h-4 text-[#14B8A6]" />
+              <h3 className="font-display text-[16px] font-medium text-[#F8FAFC]">
                 Saved Books ({filteredBooks.length})
               </h3>
             </div>
           </div>
 
-          <div className="divide-y divide-[#22261f]/8 max-h-[540px] overflow-y-auto">
+          <div className="divide-y divide-[#F8FAFC]/8 max-h-[540px] overflow-y-auto">
             {filteredBooks.length === 0 ? (
-              <p className="p-5 text-[14px] text-[#5a5c53]">
+              <p className="p-5 text-[14px] text-[#94A3B8]">
                 No books match &ldquo;{searchQuery}&rdquo;.
               </p>
             ) : (
@@ -629,12 +655,12 @@ export function AudiobookAlbum({
                   book.status === 'done' && book.audio_available === false
                 const statusBadge =
                   book.status === 'failed'
-                    ? { label: 'Failed', cls: 'bg-[#fef2f2] text-[#991b1b]' }
+                    ? { label: 'Failed', cls: 'bg-[#3B1F2A] text-[#FDA4AF]' }
                     : missingAudio
                       ? { label: 'Cache Cleared', cls: 'bg-[#fef3c7] text-[#92400e]' }
                       : book.status === 'done'
-                        ? { label: 'Ready', cls: 'bg-[#2e5b44]/15 text-[#2e5b44]' }
-                        : { label: `${book.progress}%`, cls: 'bg-[#22261f]/10 text-[#22261f]' }
+                        ? { label: 'Ready', cls: 'bg-[#14B8A6]/15 text-[#14B8A6]' }
+                        : { label: `${book.progress}%`, cls: 'bg-[#F8FAFC]/10 text-[#F8FAFC]' }
 
                 const syncedPageNum =
     activeWordIdx >= 0 && timings[activeWordIdx]?.page
@@ -662,7 +688,7 @@ export function AudiobookAlbum({
                   <div
                     key={book.job_id}
                     className={`px-5 py-4 flex items-start justify-between gap-3 transition-colors ${
-                      isSelected ? 'bg-[#eef3ef]' : 'hover:bg-[#efe9e0]/60'
+                      isSelected ? 'bg-[#0F2F2C]' : 'hover:bg-[#0B1020]/60'
                     }`}
                   >
                     <button
@@ -677,7 +703,7 @@ export function AudiobookAlbum({
                       className="text-left min-w-0 flex-1 cursor-pointer"
                     >
                       <div className="flex items-center gap-2">
-                        <p className="text-[14.5px] font-medium text-[#22261f] truncate">
+                        <p className="text-[14.5px] font-medium text-[#F8FAFC] truncate">
                           {book.title || 'Untitled Book'}
                         </p>
                       </div>
@@ -687,7 +713,7 @@ export function AudiobookAlbum({
                         >
                           {statusBadge.label}
                         </span>
-                        <span className="text-[12px] font-mono-num text-[#5a5c53]">
+                        <span className="text-[12px] font-mono-num text-[#94A3B8]">
                           {book.chapters.length} ch · {book.total_pages}p
                           {book.created_at ? ` · ${formatDate(book.created_at)}` : ''}
                         </span>
@@ -698,7 +724,7 @@ export function AudiobookAlbum({
                       type="button"
                       onClick={() => void handleDeleteBook(book.job_id)}
                       aria-label={`Delete ${book.title}`}
-                      className="p-1.5 rounded-full text-[#5a5c53] hover:text-[#991b1b] hover:bg-[#fef2f2] transition-colors cursor-pointer"
+                      className="p-1.5 rounded-full text-[#94A3B8] hover:text-[#FDA4AF] hover:bg-[#3B1F2A] transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -712,28 +738,28 @@ export function AudiobookAlbum({
 
         {/* Right: Pocket-FM Style Album + Auto-Advancing Chapter Playlist */}
         {selectedBook && (
-          <div className="bg-[#f7f3ec] border border-[#22261f]/12 rounded-[16px] overflow-hidden">
+          <div className="bg-[#18233A] border border-[#F8FAFC]/12 rounded-[16px] overflow-hidden">
             {/* Album Hero Card (stacks cleanly when PDF Side-by-Side is open) */}
             <div
-              className={`bg-[#22261f] text-[#efe9e0] p-6 flex flex-col justify-between gap-5 ${
+              className={`bg-[#F8FAFC] text-[#0B1020] p-6 flex flex-col justify-between gap-5 ${
                 showPdfSide ? '' : 'md:p-7 sm:flex-row sm:items-center'
               }`}
             >
               <div className="flex items-start gap-4 min-w-0">
-                <div className="w-16 h-16 rounded-[12px] bg-[#2e5b44] text-white flex items-center justify-center shrink-0">
+                <div className="w-16 h-16 rounded-[12px] bg-[#14B8A6] text-white flex items-center justify-center shrink-0">
                   <Disc3
                     className={`w-8 h-8 ${isPlaying ? 'animate-spin' : ''}`}
                     style={{ animationDuration: '6s' }}
                   />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-mono-num uppercase tracking-wider text-[#86efac]">
+                  <p className="text-[11px] font-mono-num uppercase tracking-wider text-[#5EEAD4]">
                     Audiobook Album · {isAudioReady ? 'Ready to Play' : selectedBook.status}
                   </p>
                   <h3 className="mt-1 font-display text-[24px] font-medium truncate">
                     {selectedBook.title || 'Untitled Book'}
                   </h3>
-                  <p className="mt-1 text-[13px] font-mono-num text-[#a19e96]">
+                  <p className="mt-1 text-[13px] font-mono-num text-[#94A3B8]">
                     {chapters.length} chapters · {selectedBook.total_pages} pages ·{' '}
                     {formatDuration(totalDurationSec)} total · {selectedBook.voice}
                   </p>
@@ -746,7 +772,7 @@ export function AudiobookAlbum({
                     type="button"
                     onClick={handlePrevChapter}
                     title="Previous chapter"
-                    className="h-10 w-10 rounded-full border border-white/15 text-[#efe9e0] inline-flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer"
+                    className="h-10 w-10 rounded-full border border-white/15 text-[#0B1020] inline-flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer"
                   >
                     <SkipBack className="w-4 h-4" />
                   </button>
@@ -754,7 +780,7 @@ export function AudiobookAlbum({
                     type="button"
                     onClick={() => handleSkipSeconds(-15)}
                     title="Back 15 seconds"
-                    className="h-10 px-3 rounded-full border border-white/15 text-[#efe9e0] text-[12px] font-mono-num inline-flex items-center gap-1 hover:bg-white/10 transition-colors cursor-pointer"
+                    className="h-10 px-3 rounded-full border border-white/15 text-[#0B1020] text-[12px] font-mono-num inline-flex items-center gap-1 hover:bg-white/10 transition-colors cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>15s</span>
@@ -762,7 +788,7 @@ export function AudiobookAlbum({
                   <button
                     type="button"
                     onClick={togglePlayAlbum}
-                    className="h-11 px-6 rounded-full bg-[#2e5b44] text-white text-[14px] font-medium inline-flex items-center gap-2 hover:bg-[#3a7054] transition-colors cursor-pointer"
+                    className="h-11 px-6 rounded-full bg-[#14B8A6] text-white text-[14px] font-medium inline-flex items-center gap-2 hover:bg-[#3a7054] transition-colors cursor-pointer"
                   >
                     {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                     <span>{isPlaying ? 'Pause' : 'Play Album'}</span>
@@ -771,7 +797,7 @@ export function AudiobookAlbum({
                     type="button"
                     onClick={() => handleSkipSeconds(15)}
                     title="Forward 15 seconds"
-                    className="h-10 px-3 rounded-full border border-white/15 text-[#efe9e0] text-[12px] font-mono-num inline-flex items-center gap-1 hover:bg-white/10 transition-colors cursor-pointer"
+                    className="h-10 px-3 rounded-full border border-white/15 text-[#0B1020] text-[12px] font-mono-num inline-flex items-center gap-1 hover:bg-white/10 transition-colors cursor-pointer"
                   >
                     <span>15s</span>
                     <RotateCw className="w-3.5 h-3.5" />
@@ -780,7 +806,7 @@ export function AudiobookAlbum({
                     type="button"
                     onClick={handleNextChapter}
                     title="Next chapter"
-                    className="h-10 w-10 rounded-full border border-white/15 text-[#efe9e0] inline-flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer"
+                    className="h-10 w-10 rounded-full border border-white/15 text-[#0B1020] inline-flex items-center justify-center hover:bg-white/10 transition-colors cursor-pointer"
                   >
                     <SkipForward className="w-4 h-4" />
                   </button>
@@ -800,20 +826,20 @@ export function AudiobookAlbum({
             )}
 
             {revoiceError && (
-              <div className="px-6 py-3 bg-[#fef2f2] border-b border-[#dc2626]/20 text-[13px] text-[#991b1b]">
+              <div className="px-6 py-3 bg-[#3B1F2A] border-b border-[#FB7185]/20 text-[13px] text-[#FDA4AF]">
                 {revoiceError}
               </div>
             )}
 
             {/* Active Track Bar + Clickable Seek Timeline + Live Frequency Waveform */}
             {chapters.length > 0 && isAudioReady && (
-              <div className="px-6 py-4 border-b border-[#22261f]/10 bg-[#e2d9cb]/40 space-y-3">
+              <div className="px-6 py-4 border-b border-[#F8FAFC]/10 bg-[#121A2D]/40 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="text-[12px] font-mono-num text-[#5a5c53]">
+                    <p className="text-[12px] font-mono-num text-[#94A3B8]">
                       NOW PLAYING · TRACK {String(activeChapterIdx + 1).padStart(2, '0')}
                     </p>
-                    <p className="text-[15px] font-medium text-[#22261f] truncate">
+                    <p className="text-[15px] font-medium text-[#F8FAFC] truncate">
                       {activeChapter?.title ?? 'Select a chapter'}
                     </p>
                   </div>
@@ -829,7 +855,7 @@ export function AudiobookAlbum({
                         aria-label="Select library voice"
                         value={selectedVoice}
                         onChange={(e) => setSelectedVoice(e.target.value)}
-                        className="flex-1 sm:flex-none h-9 px-3.5 rounded-full border border-[#2e5b44] bg-[#efe9e0] text-[13px] text-[#22261f] focus:outline-2 focus:outline-[#2e5b44]"
+                        className="flex-1 sm:flex-none h-9 px-3.5 rounded-full border border-[#14B8A6] bg-[#0B1020] text-[13px] text-[#F8FAFC] focus:outline-2 focus:outline-[#14B8A6]"
                       >
                         {voices.map((v) => (
                           <option key={v.id} value={v.id}>
@@ -842,7 +868,7 @@ export function AudiobookAlbum({
                           type="button"
                           onClick={() => void handleApplyVoice()}
                           disabled={Boolean(revoicingJobId)}
-                          className="h-9 px-3.5 rounded-full bg-[#2e5b44] text-white text-[12.5px] font-medium inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                          className="h-9 px-3.5 rounded-full bg-[#14B8A6] text-white text-[12.5px] font-medium inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-60 cursor-pointer"
                         >
                           {revoicingJobId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                           <span>
@@ -853,7 +879,7 @@ export function AudiobookAlbum({
                         </button>
                       )}
                     </div>
-                    <div className="flex items-center border border-[#22261f]/15 rounded-full overflow-hidden bg-[#efe9e0]">
+                    <div className="flex items-center border border-[#F8FAFC]/15 rounded-full overflow-hidden bg-[#0B1020]">
                       {[1.0, 1.25, 1.5].map((spd) => (
                         <button
                           key={spd}
@@ -866,8 +892,8 @@ export function AudiobookAlbum({
                           }}
                           className={`h-8 px-2.5 text-[12px] font-mono-num cursor-pointer ${
                             playbackRate === spd
-                              ? 'bg-[#22261f] text-[#efe9e0]'
-                              : 'text-[#5a5c53] hover:text-[#22261f]'
+                              ? 'bg-[#F8FAFC] text-[#0B1020]'
+                              : 'text-[#94A3B8] hover:text-[#F8FAFC]'
                           }`}
                         >
                           {spd}x
@@ -887,9 +913,9 @@ export function AudiobookAlbum({
 
                 {/* Live Highlighted Reading Line (Current Page + Word Sync) */}
                 {timings.length > 0 && (
-                  <div className="rounded-[10px] border border-[#22261f]/12 bg-[#f7f3ec] p-3.5 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11.5px] font-mono-num text-[#5a5c53]">
-                      <span className="text-[#2e5b44] font-medium">
+                  <div className="rounded-[10px] border border-[#F8FAFC]/12 bg-[#18233A] p-3.5 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11.5px] font-mono-num text-[#94A3B8]">
+                      <span className="text-[#14B8A6] font-medium">
                         LIVE READING LINE
                         {activeChapter && duration > 0
                           ? ` · ~P${Math.min(
@@ -904,7 +930,7 @@ export function AudiobookAlbum({
                       </span>
                       <span>Click any word to jump</span>
                     </div>
-                    <div className="max-h-[96px] overflow-y-auto text-[14px] leading-[1.75] text-[#22261f]/85 flex flex-wrap gap-x-1 gap-y-0.5">
+                    <div className="max-h-[96px] overflow-y-auto text-[14px] leading-[1.75] text-[#F8FAFC]/85 flex flex-wrap gap-x-1 gap-y-0.5">
                       {timings.map((t, idx) => {
                         const isActive = idx === activeWordIdx
                         const inCurrentLine =
@@ -938,10 +964,10 @@ export function AudiobookAlbum({
                             onClick={() => handleSeek(t.start)}
                             className={`cursor-pointer rounded-[4px] px-1 transition-colors ${
                               isActive
-                                ? 'bg-[#2e5b44] text-white font-medium'
+                                ? 'bg-[#14B8A6] text-white font-medium'
                                 : inCurrentLine
-                                  ? 'bg-[#2e5b44]/12 text-[#22261f]'
-                                  : 'hover:bg-[#2e5b44]/10'
+                                  ? 'bg-[#14B8A6]/12 text-[#F8FAFC]'
+                                  : 'hover:bg-[#14B8A6]/10'
                             }`}
                           >
                             {t.word}
@@ -955,9 +981,9 @@ export function AudiobookAlbum({
             )}
 
             {/* Chapter Playlist */}
-            <div className="divide-y divide-[#22261f]/8 max-h-[440px] overflow-y-auto">
+            <div className="divide-y divide-[#F8FAFC]/8 max-h-[440px] overflow-y-auto">
               {chapters.length === 0 ? (
-                <div className="p-6 text-[14px] text-[#5a5c53]">
+                <div className="p-6 text-[14px] text-[#94A3B8]">
                   {selectedBook.status === 'failed'
                     ? `Job failed: ${selectedBook.error ?? 'Unknown error'}`
                     : `Generating chapters (${selectedBook.done_pages} / ${selectedBook.total_pages} pages)...`}
@@ -991,7 +1017,7 @@ export function AudiobookAlbum({
                     <div
                       key={ch.audio_url}
                       className={`px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                        isCurrent ? 'bg-[#eef3ef]' : 'hover:bg-[#efe9e0]/60'
+                        isCurrent ? 'bg-[#0F2F2C]' : 'hover:bg-[#0B1020]/60'
                       }`}
                     >
                       <button
@@ -1002,7 +1028,7 @@ export function AudiobookAlbum({
                       >
                         <span
                           className={`w-7 text-[13px] font-mono-num shrink-0 ${
-                            isCurrent ? 'text-[#2e5b44] font-semibold' : 'text-[#5a5c53]'
+                            isCurrent ? 'text-[#14B8A6] font-semibold' : 'text-[#94A3B8]'
                           }`}
                         >
                           {String(idx + 1).padStart(2, '0')}
@@ -1011,13 +1037,13 @@ export function AudiobookAlbum({
                           <p
                             className={`text-[15px] truncate ${
                               isCurrent
-                                ? 'font-semibold text-[#2e5b44]'
-                                : 'font-medium text-[#22261f]'
+                                ? 'font-semibold text-[#14B8A6]'
+                                : 'font-medium text-[#F8FAFC]'
                             }`}
                           >
                             {ch.title}
                           </p>
-                          <p className="text-[12px] font-mono-num text-[#5a5c53]">
+                          <p className="text-[12px] font-mono-num text-[#94A3B8]">
                             Pages {ch.start_page}–{ch.end_page} ·{' '}
                             {formatDuration(ch.duration_sec)}
                           </p>
@@ -1036,7 +1062,7 @@ export function AudiobookAlbum({
                                 playChapterAt(idx)
                               }
                             }}
-                            className="h-8 px-3 rounded-full bg-[#2e5b44] text-white text-[12px] font-medium inline-flex items-center gap-1 hover:opacity-90 cursor-pointer"
+                            className="h-8 px-3 rounded-full bg-[#14B8A6] text-white text-[12px] font-medium inline-flex items-center gap-1 hover:opacity-90 cursor-pointer"
                           >
                             {isCurrent && isPlaying ? (
                               <Pause className="w-3 h-3" />
@@ -1049,7 +1075,7 @@ export function AudiobookAlbum({
                           <a
                             href={apiUrl(ch.audio_url)}
                             download
-                            className="h-8 px-3 rounded-full border border-[#22261f]/15 bg-[#efe9e0] text-[#22261f] text-[12px] font-medium inline-flex items-center gap-1 hover:border-[#2e5b44]"
+                            className="h-8 px-3 rounded-full border border-[#F8FAFC]/15 bg-[#0B1020] text-[#F8FAFC] text-[12px] font-medium inline-flex items-center gap-1 hover:border-[#14B8A6]"
                           >
                             <Download className="w-3 h-3" />
                             <span>MP3</span>
@@ -1087,7 +1113,7 @@ export function AudiobookAlbum({
 
       {/* Mobile Full-Viewport Split Reader (PDF pinned top 65%, Controls docked bottom 35%) */}
       {showPdfSide && selectedBook?.pdf_available && (
-        <div className="lg:hidden fixed inset-0 z-40 bg-[#efe9e0] flex flex-col h-[100dvh]">
+        <div className="lg:hidden fixed inset-0 z-40 bg-[#0B1020] flex flex-col h-[100dvh]">
           <div className="flex-1 min-h-0">
             <PdfHighlightViewer
               jobId={selectedBook.job_id}
@@ -1102,11 +1128,11 @@ export function AudiobookAlbum({
           </div>
 
           {isAudioReady && chapters.length > 0 && (
-            <div className="shrink-0 bg-[#191512] text-[#efe9e0] border-t border-white/12 px-4 py-3 space-y-2.5">
+            <div className="shrink-0 bg-[#191512] text-[#0B1020] border-t border-white/12 px-4 py-3 space-y-2.5">
               {/* Current Spoken Phrase Preview */}
               {spokenWindow.length > 0 && (
-                <p className="text-[12.5px] font-mono-num text-[#efe9e0]/90 truncate">
-                  <span className="text-[#86efac] mr-1.5">P{syncedPageNum}:</span>
+                <p className="text-[12.5px] font-mono-num text-[#0B1020]/90 truncate">
+                  <span className="text-[#5EEAD4] mr-1.5">P{syncedPageNum}:</span>
                   {spokenWindow.join(' ')}
                 </p>
               )}
@@ -1119,7 +1145,7 @@ export function AudiobookAlbum({
               />
 
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] text-[#a19e96] truncate max-w-[110px]">
+                <span className="text-[12px] text-[#94A3B8] truncate max-w-[110px]">
                   {activeChapter?.title ?? 'Track'}
                 </span>
 
@@ -1144,7 +1170,7 @@ export function AudiobookAlbum({
                   <button
                     type="button"
                     onClick={togglePlayAlbum}
-                    className="h-9 px-4 rounded-full bg-[#2e5b44] text-white text-[13px] font-medium inline-flex items-center gap-1.5"
+                    className="h-9 px-4 rounded-full bg-[#14B8A6] text-white text-[13px] font-medium inline-flex items-center gap-1.5"
                   >
                     {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                     <span>{isPlaying ? 'Pause' : 'Play'}</span>
