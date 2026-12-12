@@ -18,3 +18,5 @@ skills-lock.json
 .env
 .DS_Store
 *.tsbuildinfo
+backend/*.log
+frontend/*.log
