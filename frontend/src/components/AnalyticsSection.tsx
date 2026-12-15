@@ -198,7 +198,7 @@ export function AnalyticsSection({ data }: AnalyticsSectionProps) {
                   {analytics.wer_benchmark.map((entry) => (
                     <Cell
                       key={entry.system}
-                      fill={entry.system.includes('BoloPaper') ? '#14B8A6' : '#F8FAFC38'}
+                      fill={entry.system.includes('BoloVerse') ? '#14B8A6' : '#F8FAFC38'}
                     />
                   ))}
                 </Bar>
@@ -206,7 +206,7 @@ export function AnalyticsSection({ data }: AnalyticsSectionProps) {
             </ResponsiveContainer>
           </div>
           <p className="mt-3 text-[12.5px] text-[#94A3B8]">
-            Reported in Hyeon et al., MathReader (arXiv 2501.07088). Not measured on BoloPaper yet.
+            Reported in Hyeon et al., MathReader (arXiv 2501.07088). Not measured on BoloVerse yet.
           </p>
         </div>
       </div>

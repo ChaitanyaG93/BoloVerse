@@ -25,7 +25,7 @@ export function apiUrl(path: string): string {
 }
 
 export function authHeaders(): HeadersInit {
-  const token = typeof window !== 'undefined' ? window.localStorage.getItem('boloreader-token') : null
+  const token = typeof window !== 'undefined' ? window.localStorage.getItem('boloverse-token') : null
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 

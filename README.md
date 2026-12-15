@@ -1,6 +1,6 @@
-# BoloPaper — Math-Aware PDF to Audiobook Studio
+# BoloVerse — Math-Aware PDF to Audiobook Studio
 
-BoloPaper converts math-heavy PDFs, research papers, and full 100+ page textbooks into natural, listenable audiobooks. It translates LaTeX and Unicode mathematical notation into spoken English, detects book chapters, generates word-level audio timings for live reading sync, and renders a synchronized PDF reader alongside an album-style audiobook library.
+BoloVerse converts math-heavy PDFs, research papers, and full 100+ page textbooks into natural, listenable audiobooks. It translates LaTeX and Unicode mathematical notation into spoken English, detects book chapters, generates word-level audio timings for live reading sync, and renders a synchronized PDF reader alongside an album-style audiobook library.
 
 ---
 
@@ -82,7 +82,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 
 For local authentication, copy `backend/.env.example` to `backend/.env` and set
 `BOLOREADER_AUTH_SECRET` to a long random value. The optional LLM variables enable
-provider-assisted document answers; without them, BoloReader uses its local
+provider-assisted document answers; without them, BoloVerse uses its local
 document-grounded fallback.
 
 ### 2. Frontend
@@ -99,7 +99,7 @@ Open `http://localhost:5173` in your browser (or `npm run dev -- --host 0.0.0.0 
 
 ## Key API Endpoints
 
-New BoloReader AI endpoints:
+New BoloVerse endpoints:
 
 - `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me` - Account authentication
 - `POST /api/jobs/{job_id}/chat` - Ask grounded questions with page citations
@@ -123,7 +123,7 @@ New BoloReader AI endpoints:
 
 ## Deployment Guide (Vercel Frontend + Render Backend)
 
-Because Vercel Serverless Functions have a 10–60s execution timeout, no persistent filesystem, and a 4.5 MB upload limit, BoloPaper splits deployment cleanly into two parts:
+Because Vercel Serverless Functions have a 10–60s execution timeout, no persistent filesystem, and a 4.5 MB upload limit, BoloVerse splits deployment cleanly into two parts:
 
 1. **Deploy the Backend on Render (Docker):**
    - Push this repo to GitHub and create a **Blueprint** (or Web Service) on [Render](https://render.com) pointing to `render.yaml` (`backend/Dockerfile`).

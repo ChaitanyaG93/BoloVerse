@@ -51,7 +51,7 @@ export function HeroWindow() {
             <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
             <span className="w-2.5 h-2.5 rounded-full bg-white/15" />
             <span className="ml-2 font-mono-num text-[#0B1020]/85">
-              boloreader — adaptive-reading
+              boloverse — adaptive-reading
             </span>
           </div>
           <span className="hidden sm:inline font-mono-num text-[#5EEAD4]">

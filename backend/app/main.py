@@ -108,8 +108,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="BoloPaper API",
-    description="BoloPaper — Mathematical PDF & LaTeX to Spoken English Audio Studio",
+    title="BoloVerse API",
+    description="BoloVerse — Mathematical PDF & LaTeX to Spoken English Audio Studio",
     version="1.0.0",
     lifespan=lifespan,
 )

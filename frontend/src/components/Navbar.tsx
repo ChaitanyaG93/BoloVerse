@@ -1,12 +1,9 @@
 import { useState } from 'react'
-import { Check, Menu, Palette, Upload, X } from 'lucide-react'
-import type { ThemeMode } from '../App'
+import { Menu, Upload, X } from 'lucide-react'
 import type { AuthUser } from './AuthModal'
 
 interface NavbarProps {
   activeView: 'studio' | 'library'
-  theme: ThemeMode
-  onThemeChange: (theme: ThemeMode) => void
   user: AuthUser | null
   onAccountClick: () => void
   onNavigate: (view: 'studio' | 'library', sectionId?: string) => void
@@ -16,8 +13,6 @@ interface NavbarProps {
 
 export function Navbar({
   activeView,
-  theme,
-  onThemeChange,
   user,
   onAccountClick,
   onNavigate,
@@ -52,7 +47,7 @@ export function Navbar({
             <circle cx="12" cy="12" r="3.4" fill="#5EEAD4" />
           </svg>
           <span className="font-display text-[16px] font-semibold tracking-tight whitespace-nowrap">
-            BoloReader AI
+            BoloVerse
           </span>
         </button>
 
@@ -108,20 +103,6 @@ export function Navbar({
 
         {/* Right: Bright White Pill CTA */}
         <div className="flex items-center gap-2">
-          <label className="relative hidden sm:block">
-            <span className="sr-only">Choose theme</span>
-            <Palette className="pointer-events-none absolute left-3 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-[#94A3B8]" />
-            <select
-              aria-label="Choose theme"
-              value={theme}
-              onChange={(event) => onThemeChange(event.target.value as ThemeMode)}
-              className="h-9 appearance-none rounded-full border border-white/15 bg-[#18233A] pl-8 pr-3 text-[12px] font-medium text-[#F8FAFC] outline-none transition-colors hover:border-[#14B8A6] focus:border-[#14B8A6]"
-            >
-              <option value="midnight">Midnight</option>
-              <option value="classic">Classic</option>
-              <option value="sepia">Library</option>
-            </select>
-          </label>
           <button
             type="button"
             onClick={onUploadClick}
@@ -162,23 +143,6 @@ export function Navbar({
           <button type="button" className="text-left min-h-[44px] flex items-center" onClick={() => handleLink('studio', 'paper')}>
             Reader
           </button>
-          <div className="flex items-center gap-2 py-3 text-[#94A3B8]">
-            <Palette className="h-4 w-4" />
-            <span>Theme</span>
-            <div className="ml-auto flex items-center gap-1">
-              {(['midnight', 'classic', 'sepia'] as ThemeMode[]).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-label={`Use ${option} theme`}
-                  onClick={() => onThemeChange(option)}
-                  className="h-7 rounded-full border border-white/15 px-2 text-[11px] capitalize text-[#F8FAFC] hover:border-[#14B8A6]"
-                >
-                  {theme === option ? <Check className="inline h-3 w-3" /> : option}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       )}
     </header>

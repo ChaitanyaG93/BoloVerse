@@ -1,4 +1,4 @@
-"""SQLite-backed background job store for BoloPaper audiobook generation."""
+"""SQLite-backed background job store for BoloVerse audiobook generation."""
 
 from __future__ import annotations
 

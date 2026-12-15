@@ -1,4 +1,4 @@
-"""Backend behavioral test suite for BoloPaper."""
+"""Backend behavioral test suite for BoloVerse."""
 
 from __future__ import annotations
 

@@ -49,7 +49,7 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
       <div className="w-full max-w-md rounded-[24px] border border-[#14B8A6]/25 bg-[#121A2D] p-6 text-[#F8FAFC] shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="font-mono-num text-[12px] uppercase tracking-wider text-[#14B8A6]">BoloReader AI</p>
+            <p className="font-mono-num text-[12px] uppercase tracking-wider text-[#14B8A6]">BoloVerse</p>
             <h2 className="mt-2 font-display text-[28px] font-semibold">
               {mode === 'login' ? 'Welcome back' : 'Create your account'}
             </h2>
@@ -85,7 +85,7 @@ export function AuthModal({ onClose, onAuthenticated }: AuthModalProps) {
         </form>
 
         <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(null) }} className="mt-5 w-full text-center text-[13px] text-[#94A3B8] hover:text-[#5EEAD4]">
-          {mode === 'login' ? 'New to BoloReader? Create an account' : 'Already have an account? Sign in'}
+          {mode === 'login' ? 'New to BoloVerse? Create an account' : 'Already have an account? Sign in'}
         </button>
       </div>
     </div>

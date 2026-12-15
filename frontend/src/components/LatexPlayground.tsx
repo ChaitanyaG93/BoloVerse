@@ -142,7 +142,7 @@ export function LatexPlayground() {
             <div className="flex items-center justify-between mb-2">
               <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#14B8A6]">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>3. BoloReader Spoken English</span>
+                <span>3. BoloVerse Spoken English</span>
               </span>
               {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#14B8A6]" />}
             </div>

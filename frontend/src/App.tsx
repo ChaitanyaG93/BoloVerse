@@ -16,19 +16,13 @@ import type {
   VoiceOption,
 } from './types'
 
-export type ThemeMode = 'midnight' | 'classic' | 'sepia'
-
 export function App() {
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    const savedTheme = window.localStorage.getItem('boloreader-theme')
-    return savedTheme === 'classic' || savedTheme === 'sepia' ? savedTheme : 'midnight'
-  })
   const [activeView, setActiveView] = useState<'studio' | 'library'>(() =>
     window.location.hash === '#library' || new URLSearchParams(window.location.search).has('job') ? 'library' : 'studio',
   )
   const [sharedJobId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('job'))
   const [user, setUser] = useState<AuthUser | null>(() => {
-    const savedUser = window.localStorage.getItem('boloreader-user')
+    const savedUser = window.localStorage.getItem('boloverse-user')
     return savedUser ? JSON.parse(savedUser) as AuthUser : null
   })
   const [authOpen, setAuthOpen] = useState(false)
@@ -43,11 +37,6 @@ export function App() {
   const [dragActive, setDragActive] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    window.localStorage.setItem('boloreader-theme', theme)
-  }, [theme])
 
   useEffect(() => {
     const onHashChange = () => {
@@ -87,8 +76,8 @@ export function App() {
   }
 
   const handleAuthenticated = (nextUser: AuthUser, token: string) => {
-    window.localStorage.setItem('boloreader-token', token)
-    window.localStorage.setItem('boloreader-user', JSON.stringify(nextUser))
+    window.localStorage.setItem('boloverse-token', token)
+    window.localStorage.setItem('boloverse-user', JSON.stringify(nextUser))
     setUser(nextUser)
   }
 
@@ -129,8 +118,6 @@ export function App() {
         activeView={activeView}
         user={user}
         onAccountClick={() => setAuthOpen(true)}
-        theme={theme}
-        onThemeChange={setTheme}
         onNavigate={navigateTo}
         onUploadClick={() => fileInputRef.current?.click()}
         uploading={uploading}
@@ -186,7 +173,7 @@ export function App() {
                 onClick={() => navigateTo('library')}
                 className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[#121A2D]/75 border border-[#F8FAFC]/10 text-[13px] font-medium text-[#F8FAFC] hover:border-[#F8FAFC]/30 transition-colors cursor-pointer"
               >
-                <span>BoloReader AI</span>
+                <span>BoloVerse</span>
                 <span className="text-[#94A3B8]">Open My Library →</span>
               </button>
 
@@ -195,7 +182,7 @@ export function App() {
               </h1>
 
               <p className="mt-5 text-[17px] md:text-[19px] leading-[1.55] text-[#94A3B8] max-w-[52ch] mx-auto">
-                BoloReader AI turns books, textbooks, notes, research papers, and documents
+                BoloVerse turns books, textbooks, notes, research papers, and documents
                 into interactive reading, listening, and learning experiences.
               </p>
 
@@ -230,7 +217,7 @@ export function App() {
             <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
               <div className="max-w-2xl">
                 <h2 className="font-display text-[28px] md:text-[38px] font-medium text-[#F8FAFC]">
-                  BoloReader AI Studio.{' '}
+                  BoloVerse Studio.{' '}
                   <span className="text-[#94A3B8]">Upload a document to begin.</span>
                 </h2>
               </div>
@@ -352,7 +339,7 @@ export function App() {
                   <span className="text-[#94A3B8]">Side-by-side comparison.</span>
                 </h2>
                 <p className="mt-3 text-[16px] leading-[1.6] text-[#94A3B8]">
-                  See how BoloReader AI transforms difficult document content into clear,
+                  See how BoloVerse transforms difficult document content into clear,
                   readable, and spoken explanations.
                 </p>
               </div>
@@ -426,7 +413,7 @@ export function App() {
 
       <footer className="border-t border-[#F8FAFC]/10 bg-[#0B1020] py-9">
         <div className="max-w-[1280px] mx-auto px-6 md:px-10 flex flex-wrap items-center justify-between gap-4 text-[14px] text-[#94A3B8]">
-          <span>BoloReader AI — Intelligent Reading &amp; Audio Studio</span>
+          <span>BoloVerse — Intelligent Reading &amp; Audio Studio</span>
           <span className="font-mono-num">FastAPI · PyMuPDF · KaTeX · Edge-TTS</span>
         </div>
       </footer>
