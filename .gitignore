@@ -20,3 +20,4 @@ skills-lock.json
 *.tsbuildinfo
 backend/*.log
 frontend/*.log
+Additional_file
