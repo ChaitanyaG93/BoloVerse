@@ -121,16 +121,6 @@ New BoloVerse endpoints:
 
 ---
 
-## Deployment Guide (Vercel Frontend + Render Backend)
 
-Because Vercel Serverless Functions have a 10–60s execution timeout, no persistent filesystem, and a 4.5 MB upload limit, BoloVerse splits deployment cleanly into two parts:
 
-1. **Deploy the Backend on Render (Docker):**
-   - Push this repo to GitHub and create a **Blueprint** (or Web Service) on [Render](https://render.com) pointing to `render.yaml` (`backend/Dockerfile`).
-   - Your backend will live at `https://bolopaper-api.onrender.com` (or your chosen service URL) with `/api/health` health checks enabled.
-   - *Tip:* On Render's free tier, the filesystem resets on redeploy/sleep; upgrade to a paid plan and uncomment the `disk:` block in `render.yaml` to persist `jobs.db` and MP3 caches permanently.
-
-2. **Deploy the Frontend on Vercel:**
-   - Import the repo in [Vercel](https://vercel.com) with **Root Directory** set to `frontend` (`Framework Preset: Vite`, `Build Command: npm run build`, `Output Directory: dist`).
-   - `frontend/vercel.json` automatically rewrites `/api/:path*` to `https://bolopaper-api.onrender.com/api/:path*` (update that URL in `frontend/vercel.json` if your Render service has a different name).
 
